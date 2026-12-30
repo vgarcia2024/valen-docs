@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi Agenda</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--text:#f1f5f9;--muted:#94a3b8;--yellow:#facc15;--blue:#38bdf8;--green:#4ade80;--red:#f87171}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:calc(24px + env(safe-area-inset-top)) 16px 32px}
+  main{max-width:460px;margin:0 auto}
+  h1{font-size:1.8rem}
+  .sub{color:var(--muted);margin:4px 0 24px}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  .menu{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:18px;padding:20px;margin-bottom:14px;transition:transform .12s}
+  .menu:active{transform:scale(.97)}
+  .menu b{display:block;font-size:1.25rem;letter-spacing:.04em}
+  .menu span{color:var(--muted);font-size:.9rem}
+  .menu strong{display:block;font-size:1.6rem;color:var(--accent);margin-top:8px}
+  .backup{display:flex;gap:10px;margin-top:24px}
+
+  dialog{width:min(460px,100%);max-height:92dvh;margin:auto auto 0;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:24px 24px 0 0;padding:0;overflow-y:auto}
+  dialog[open]{animation:up .25s ease-out}
+  dialog::backdrop{background:rgba(2,6,23,.75);backdrop-filter:blur(4px)}
+  @keyframes up{from{transform:translateY(40px);opacity:0}}
+  @media(min-width:600px){dialog{margin:auto;border-radius:24px}}
+  #confirm{margin:auto;width:min(360px,calc(100% - 32px));border-radius:20px}
+  .body{padding:20px 20px calc(24px + env(safe-area-inset-bottom))}
+  .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .x{font-size:1.6rem;width:40px;height:40px;border-radius:50%;background:var(--bg)}
+
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border-radius:14px;padding:5px;margin-bottom:14px}
+  .tabs button{padding:9px;border-radius:10px;color:var(--muted)}
+  .tabs button.on{background:var(--line);color:var(--text);font-weight:600}
+  label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:10px}
+  input{display:block;width:100%;margin-top:4px;padding:13px;background:var(--bg);border:1px solid var(--line);border-radius:12px;font-size:1.05rem;color-scheme:dark}
+  input:focus{outline:2px solid var(--blue)}
+  .btn{display:block;width:100%;padding:15px;border-radius:14px;font-weight:700;background:var(--line)}
+  .save{background:var(--blue);color:#082f49}
+  .finish{background:var(--green);color:#052e16;margin-top:14px}
+  .danger{background:var(--red);color:#450a0a}
+  .btn:disabled{opacity:.4;cursor:default}
+
+  h3{font-size:.95rem;color:var(--muted);margin:22px 0 8px;text-transform:uppercase;letter-spacing:.05em}
+  .row{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+  .row div{flex:1;min-width:0;overflow-wrap:anywhere}
+  .row small{display:block;color:var(--muted)}
+  .del{color:var(--red);font-size:1.2rem;padding:4px 8px}
+  .link{color:var(--blue);font-size:.85rem;padding:4px}
+  .empty{color:var(--muted);text-align:center;padding:12px}
+  .totals{background:var(--bg);border:1px dashed var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+  .totals p{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+  .totals p:last-child{font-size:1.3rem;font-weight:700;color:var(--green)}
+  details{background:var(--bg);border-radius:12px;padding:12px;margin-bottom:8px}
+  summary{cursor:pointer}
+  summary b{color:var(--green)}
+  details .row{background:var(--card);margin-top:8px}
+  details .actions{display:flex;justify-content:space-between;margin-top:6px}
+
+  .stepper{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;margin:4px 0 10px}
+  .stepper button{background:var(--line);border-radius:12px;font-size:1.5rem}
+  .stepper input{margin:0;text-align:center}
+  #toast{position:fixed;inset:auto auto 30px 50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:11px 20px;border-radius:99px;font-weight:600;border:0;margin:0;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mi Agenda</h1>
+  <p class="sub" id="today"></p>
+
+  <button class="menu" style="--accent:var(--yellow)" data-open="mSobrantes">
+    <b>💰 SOBRANTES</b><span>Comisión de la semana en curso</span><strong id="homeSob"></strong>
+  </button>
+  <button class="menu" style="--accent:var(--blue)" data-open="mTramites">
+    <b>📋 TRÁMITES</b><span>Obleas a $1.500 · balance actual</span><strong id="homeTra"></strong>
+  </button>
+
+  <p class="sub" id="status" style="margin:10px 0 0;text-align:center"></p>
+  <button class="btn" id="account" style="margin-top:10px">☁️ Iniciar sesión</button>
+
+  <div class="backup">
+    <button class="btn" id="export">⬇️ Guardar copia</button>
+    <button class="btn" id="import">⬆️ Restaurar</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</main>
+
+<dialog id="mSobrantes">
+  <div class="body">
+    <div class="head"><h2>💰 Sobrantes</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+
+    <div class="tabs">
+      <button type="button" data-type="dia" class="on">Un día</button>
+      <button type="button" data-type="semana">Semana entera</button>
+    </div>
+
+    <form id="fSob">
+      <label><span id="lblDate">Día</span><input type="date" id="sobDate" required></label>
+      <label><span id="lblAmount">¿Cuánto sobrante hubo?</span><input id="sobAmount" inputmode="decimal" placeholder="Ej: 3500" autocomplete="off"></label>
+      <button class="btn save">GUARDAR</button>
+    </form>
+
+    <h3>Semana en curso</h3>
+    <div id="sobList"></div>
+    <div class="totals">
+      <p><span>Total sobrantes</span><span id="sobTotal"></span></p>
+      <p><span>Mi comisión (20%)</span><span id="sobCom"></span></p>
+    </div>
+    <button class="btn finish" id="finishWeek">✅ FINALIZAR SEMANA</button>
+
+    <h3>Semanas finalizadas</h3>
+    <div id="weeks"></div>
+  </div>
+</dialog>
+
+<dialog id="mTramites">
+  <div class="body">
+    <div class="head"><h2>📋 Trámites</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+
+    <form id="fTra">
+      <label>Fecha<input type="date" id="traDate" required></label>
+      <label for="traQty">Cantidad de obleas</label>
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="Restar">−</button>
+        <input type="number" id="traQty" min="1" step="1" value="1" inputmode="numeric" required>
+        <button type="button" data-step="1" aria-label="Sumar">+</button>
+      </div>
+      <label>Información (patente, nombre, etc.)<input id="traInfo" maxlength="120" placeholder="Opcional" autocomplete="off"></label>
+      <button class="btn save" id="traSave"></button>
+    </form>
+
+    <h3>Cargados</h3>
+    <div id="traList"></div>
+    <div class="totals">
+      <p><span>Total de obleas</span><span id="traCount"></span></p>
+      <p><span>Balance</span><span id="traTotal"></span></p>
+    </div>
+    <button class="btn finish" id="finishTra">✅ CERRAR BALANCE</button>
+
+    <h3>Balances cerrados</h3>
+    <div id="balances"></div>
+  </div>
+</dialog>
+
+<dialog id="mLogin">
+  <div class="body">
+    <div class="head"><h2>☁️ Mi cuenta</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+    <form id="fLogin">
+      <label>Email<input type="email" id="email" autocomplete="username" required></label>
+      <label>Contraseña<input type="password" id="password" autocomplete="current-password" required></label>
+      <button class="btn save">ENTRAR</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="confirm">
+  <div class="body">
+    <h2 id="cTitle"></h2>
+    <p id="cText" style="margin:10px 0 18px;white-space:pre-line;color:var(--muted)"></p>
+    <button class="btn" id="cOk" style="margin-bottom:8px"></button>
+    <button class="btn" id="cNo">Cancelar</button>
+  </div>
+</dialog>
+
+<div id="toast" popover="manual" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script>
+/* ========= PEGÁ ACÁ LOS DATOS DE TU PROYECTO DE SUPABASE ========= */
+const SUPABASE_URL = 'https://dfgecfpxuptqwfpphatc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-rZAR1mEZYQrEoIAfpAy6Q_ErSS9CY4';   // la pública, NUNCA la secret / service_role
+/* ================================================================ */
+
+const KEY = 'miAgenda.v1';
+const RATE = 0.2;
+const PRICE = 1500;
+const $ = s => document.querySelector(s);
+const empty = () => ({ sobrantes: [], semanas: [], tramites: [], balances: [] });
+const valid = d => d && ['sobrantes','semanas','tramites','balances'].every(k => Array.isArray(d[k]));
+
+let data = empty();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (valid(saved)) data = saved;
+} catch (e) {}
+
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  catch (e) { toast('⚠️ No se pudo guardar'); return false; }
+}
+function save() {
+  const ok = store();
+  changes++;
+  setMeta({ dirty: true });
+  sync();
+  return ok;
+}
+
+/* ---------- utilidades ---------- */
+const money = n => '$' + n.toLocaleString('es-AR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+const round = n => Math.round(n * 100) / 100;
+const sum = items => round(items.reduce((a, i) => a + i.amount, 0));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const todayISO = () => {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+};
+const fmtDate = iso => new Date(iso + 'T12:00').toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+const range = items => {
+  const d = items.map(i => i.date).sort();
+  return d[0] === d[d.length - 1] ? fmtDate(d[0]) : fmtDate(d[0]) + ' al ' + fmtDate(d[d.length - 1]);
+};
+// Acepta 3500 / 3.500 / 3500,50 / 3.500,50
+function parseMoney(text) {
+  let t = text.replace(/[$\s]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return /^\d+(\.\d+)?$/.test(t) ? round(Number(t)) : NaN;
+}
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidePopover && t.hidePopover(), 2000);
+}
+
+// Devuelve true (botón principal), false (botón secundario) o null (cerró sin elegir)
+function ask(title, text, okLabel, danger, noLabel = 'Cancelar') {
+  const dlg = $('#confirm');
+  $('#cTitle').textContent = title;
+  $('#cText').textContent = text;
+  $('#cOk').textContent = okLabel;
+  $('#cOk').className = 'btn ' + (danger ? 'danger' : 'save');
+  $('#cNo').textContent = noLabel;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise(resolve => {
+    $('#cOk').onclick = () => dlg.close('ok');
+    $('#cNo').onclick = () => dlg.close('no');
+    dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? true : dlg.returnValue === 'no' ? false : null);
+  });
+}
+
+/* ---------- pantalla ---------- */
+function row(title, subtitle, onDelete) {
+  return el('div', { className: 'row' },
+    el('div', {}, title, el('small', {}, subtitle)),
+    ...(onDelete ? [el('button', { className: 'del', textContent: '🗑', ariaLabel: 'Borrar', onclick: onDelete })] : []));
+}
+
+async function remove(list, id) {
+  if (!await ask('¿Borrar?', 'No se puede deshacer.', 'Borrar', true)) return;
+  data[list] = data[list].filter(i => i.id !== id);
+  save(); render();
+}
+
+const byDate = (a, b) => b.date.localeCompare(a.date);
+const sobRow = (i, onDel) => row(money(i.amount), (i.type === 'semana' ? 'Semana entera · ' : '') + fmtDate(i.date), onDel);
+const traRow = (i, onDel) => row(`${i.qty} oblea${i.qty > 1 ? 's' : ''} · ${money(i.amount)}`, fmtDate(i.date) + (i.info ? ' · ' + i.info : ''), onDel);
+
+function history(box, list, title, rowFn) {
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.id));
+  box.replaceChildren(...(data[list].length ? data[list].map(h => {
+    const det = el('details', { open: open.has(h.id) },
+      el('summary', {}, range(h.items) + ' — ', el('b', {}, title(h))),
+      ...[...h.items].sort(byDate).map(i => rowFn(i)),
+      el('div', { className: 'actions' },
+        el('button', { className: 'link', textContent: '↩️ Reabrir', onclick: () => reopen(list, h.id) }),
+        el('button', { className: 'link', textContent: '🗑 Borrar', onclick: () => remove(list, h.id) })));
+    det.dataset.id = h.id;
+    return det;
+  }) : [el('p', { className: 'empty', textContent: 'Todavía no hay ninguno' })]));
+}
+
+function reopen(list, id) {
+  const h = data[list].find(x => x.id === id);
+  data[list === 'semanas' ? 'sobrantes' : 'tramites'].push(...h.items);
+  data[list] = data[list].filter(x => x.id !== id);
+  save(); render(); toast('Reabierto');
+}
+
+function render() {
+  const total = sum(data.sobrantes);
+  const com = round(total * RATE);
+  $('#sobTotal').textContent = money(total);
+  $('#sobCom').textContent = $('#homeSob').textContent = money(com);
+  $('#sobList').replaceChildren(...(data.sobrantes.length
+    ? [...data.sobrantes].sort(byDate).map(i => sobRow(i, () => remove('sobrantes', i.id)))
+    : [el('p', { className: 'empty', textContent: 'Cargá tu primer sobrante 👆' })]));
+  $('#finishWeek').disabled = !data.sobrantes.length;
+
+  const tTotal = sum(data.tramites);
+  $('#traTotal').textContent = $('#homeTra').textContent = money(tTotal);
+  $('#traCount').textContent = data.tramites.reduce((a, i) => a + i.qty, 0);
+  $('#traList').replaceChildren(...(data.tramites.length
+    ? [...data.tramites].sort(byDate).map(i => traRow(i, () => remove('tramites', i.id)))
+    : [el('p', { className: 'empty', textContent: 'Sin trámites cargados' })]));
+  $('#finishTra').disabled = !data.tramites.length;
+
+  history($('#weeks'), 'semanas', h => 'comisión ' + money(h.commission), i => sobRow(i));
+  history($('#balances'), 'balances', h => money(h.total), i => traRow(i));
+}
+
+/* ---------- acciones ---------- */
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+  $('#sobDate').value = $('#traDate').value = todayISO();
+  $('#' + b.dataset.open).showModal();
+});
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+// tocar el fondo cierra el modal
+document.querySelectorAll('#mSobrantes, #mTramites').forEach(d =>
+  d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+let type = 'dia';
+document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
+  type = b.dataset.type;
+  document.querySelectorAll('[data-type]').forEach(x => x.classList.toggle('on', x === b));
+  $('#lblDate').textContent = type === 'dia' ? 'Día' : 'Fecha de la semana';
+  $('#lblAmount').textContent = type === 'dia' ? '¿Cuánto sobrante hubo?' : '¿Cuánto sobró en toda la semana?';
+});
+
+$('#fSob').onsubmit = e => {
+  e.preventDefault();
+  const amount = parseMoney($('#sobAmount').value);
+  if (!(amount > 0)) return toast('Poné un monto válido');
+  data.sobrantes.push({ id: uid(), date: $('#sobDate').value, amount, type });
+  if (save()) toast('Guardado ✔');
+  $('#sobAmount').value = '';
+  render();
+};
+
+$('#finishWeek').onclick = async () => {
+  const total = sum(data.sobrantes);
+  const commission = round(total * RATE);
+  const ok = await ask('Finalizar semana',
+    `Total sobrantes: ${money(total)}\nTu comisión (20%): ${money(commission)}`, 'FINALIZAR');
+  if (!ok) return;
+  data.semanas.unshift({ id: uid(), total, commission, items: data.sobrantes });
+  data.sobrantes = [];
+  if (save()) toast('Comisión: ' + money(commission) + ' 🎉');
+  render();
+};
+
+const qty = () => Math.max(0, Math.floor(Number($('#traQty').value) || 0));
+const updateSaveLabel = () => $('#traSave').textContent = 'GUARDAR ' + money(qty() * PRICE);
+$('#traQty').oninput = updateSaveLabel;
+document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+  $('#traQty').value = Math.max(1, qty() + Number(b.dataset.step));
+  updateSaveLabel();
+});
+
+$('#fTra').onsubmit = e => {
+  e.preventDefault();
+  const n = qty();
+  if (!n) return toast('Poné la cantidad');
+  data.tramites.push({ id: uid(), date: $('#traDate').value, qty: n, amount: n * PRICE, info: $('#traInfo').value.trim() });
+  if (save()) toast('Guardado ✔');
+  $('#traQty').value = 1;
+  $('#traInfo').value = '';
+  updateSaveLabel();
+  render();
+};
+
+$('#finishTra').onclick = async () => {
+  const total = sum(data.tramites);
+  const count = data.tramites.reduce((a, i) => a + i.qty, 0);
+  if (!await ask('Cerrar balance', `Obleas: ${count}\nTotal: ${money(total)}`, 'CERRAR')) return;
+  data.balances.unshift({ id: uid(), total, items: data.tramites });
+  data.tramites = [];
+  if (save()) toast('Balance: ' + money(total));
+  render();
+};
+
+/* ---------- copia de seguridad ---------- */
+$('#export').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  el('a', { href: url, download: `mi-agenda-${todayISO()}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('#import').onclick = () => $('#file').click();
+$('#file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const incoming = JSON.parse(await file.text());
+    if (!valid(incoming)) throw new Error();
+    if (!await ask('Restaurar copia', 'Se reemplaza todo lo que tenés cargado ahora.', 'Restaurar', true)) return;
+    data = incoming;
+    save(); render(); toast('Copia restaurada');
+  } catch (err) { toast('Archivo no válido'); }
+};
+
+/* ---------- nube (Supabase) ---------- */
+const META = 'miAgenda.sync';
+let meta = { user: null, version: null, dirty: false };
+try { meta = { ...meta, ...JSON.parse(localStorage.getItem(META)) }; } catch (e) {}
+function setMeta(changesToMeta) {
+  Object.assign(meta, changesToMeta);
+  try { localStorage.setItem(META, JSON.stringify(meta)); } catch (e) {}
+}
+
+const configured = SUPABASE_URL.startsWith('https://');
+const sb = configured && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let user = null, changes = 0, syncing = false, again = false;
+
+const status = text => $('#status').textContent = text;
+// Supabase reordena las claves del JSON, así que se ordenan antes de comparar
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort()) : x);
+const hasData = () => Object.values(data).some(list => list.length);
+
+async function push(version) {
+  const sent = changes;
+  const next = (version || 0) + 1;
+  const query = version
+    ? sb.from('agenda').update({ data, version: next, updated_at: new Date().toISOString() }).eq('user_id', user.id).eq('version', version)
+    : sb.from('agenda').insert({ user_id: user.id, data, version: next });
+  const { data: rows, error } = await query.select('version');
+  if (error && error.code !== '23505') throw error;
+  if (error || !rows.length) { again = true; return; }   // otro dispositivo guardó antes
+  setMeta({ user: user.id, version: next, dirty: changes !== sent });
+  if (meta.dirty) again = true;
+}
+
+async function syncOnce() {
+  const { data: row, error } = await sb.from('agenda').select('data, version').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  if ($('#confirm').open) return;          // no pisar datos mientras estás confirmando algo
+  const mine = meta.user === user.id;
+  if (!row) return push(null);
+  if (!valid(row.data)) throw new Error('datos inválidos');
+  if (mine && meta.version === row.version) return meta.dirty ? push(row.version) : null;
+
+  let useCloud = (mine && !meta.dirty) || !hasData() || stable(row.data) === stable(data);
+  if (!useCloud) {
+    const choice = await ask('¿Con cuál te quedás?',
+      'Lo de este celu y lo de la nube son distintos. La versión que no elijas se reemplaza.',
+      'Usar la de la nube', false, 'Usar la de este celu');
+    if (choice === null) return;
+    useCloud = choice;
+  }
+  if (!useCloud) return push(row.version);
+  data = row.data;
+  store();
+  setMeta({ user: user.id, version: row.version, dirty: false });
+  render();
+}
+
+async function sync() {
+  if (!sb || !user) return showStatus();
+  if (syncing) { again = true; return; }
+  syncing = true;
+  status('⏳ Sincronizando…');
+  let failed = false;
+  try {
+    let tries = 0;
+    do { again = false; await syncOnce(); } while (again && ++tries < 3);
+  } catch (e) { console.warn(e); failed = true; }
+  syncing = false;
+  showStatus(failed);
+}
+
+function showStatus(failed) {
+  $('#account').textContent = user ? '🚪 Cerrar sesión (' + user.email + ')' : '☁️ Iniciar sesión';
+  if (!configured) return status('Supabase sin configurar: se guarda solo en este celu');
+  if (!sb) return status('📴 Sin conexión: se guarda en este celu');
+  if (!user) return status('Iniciá sesión para guardar en la nube');
+  if (failed) return status('⚠️ Guardado en el celu, falta subir a la nube');
+  status(meta.dirty || meta.user !== user.id ? '⏳ Falta subir a la nube' : '✅ Guardado en la nube');
+}
+
+$('#account').onclick = async () => {
+  if (!sb) return toast(configured ? 'Sin conexión, abrí la app de nuevo' : 'Falta configurar Supabase');
+  if (!user) return $('#mLogin').showModal();
+  if (await ask('Cerrar sesión', 'Los datos quedan guardados en este celu.', 'Cerrar sesión', true))
+    await sb.auth.signOut({ scope: 'local' });
+};
+
+$('#fLogin').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
+  if (error) return toast(error.code === 'invalid_credentials' ? 'Email o contraseña incorrectos' : 'No se pudo entrar');
+  $('#password').value = '';
+  $('#mLogin').close();
+  toast('Sesión iniciada ✔');
+};
+
+if (sb) sb.auth.onAuthStateChange((event, session) => {
+  const before = user && user.id;
+  user = session ? session.user : null;
+  // setTimeout: Supabase no permite hacer consultas dentro de este aviso
+  setTimeout(() => (user && user.id !== before) ? sync() : showStatus(), 0);
+});
+
+window.addEventListener('online', () => sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+showStatus();
+
+$('#today').textContent = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+updateSaveLabel();
+render();
+
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
